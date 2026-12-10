@@ -379,7 +379,7 @@ public class MainActivity extends Activity {
             if (shown++ >= 70) break;
             int pss = 0;
             try {
-                int[] memory = am.getProcessMemoryInfo(new int[]{proc.pid});
+                android.os.Debug.MemoryInfo[] memory = am.getProcessMemoryInfo(new int[]{proc.pid});
                 if (memory != null && memory.length > 0) pss = memory[0].getTotalPss();
             } catch (Exception ignored) { }
             String state = importanceName(proc.importance);
