@@ -374,7 +374,6 @@ public class MainActivity extends Activity {
         page.addView(network, margins(-1, -2, 0, 0, 0, 10));
 
         LinearLayout pair = new LinearLayout(this);
-        page.addView(pair);
         LinearLayout stor = smallCard(pair, "STORAGE", AMBER);
         perfStorage = label("—", 22, TEXT, true);
         stor.addView(perfStorage);
