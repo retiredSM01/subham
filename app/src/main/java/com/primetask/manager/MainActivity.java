@@ -21,7 +21,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Process;
 import android.os.StatFs;
-import android.os.StorageManager;
+import android.os.storage.StorageManager;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.Editable;
@@ -858,19 +858,13 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private TextView emptyState(String title, String detail) {
+    private View emptyState(String title, String detail) {
         LinearLayout box = card();
         box.addView(text(title, 14, TEXT, true));
         TextView d = text(detail, 12, MUTED, false);
         d.setLineSpacing(dp(3), 1f);
         box.addView(d, margins(-1, -2, 0, 5, 0, 0));
-        return wrapAsText(box);
-    }
-
-    private TextView wrapAsText(LinearLayout box) {
-        // Return the card itself through a TextView-compatible placeholder is not possible;
-        // this helper is only used by emptyState callers that add a View.
-        return text(" ", 1, MUTED, false);
+        return box;
     }
 
     private GradientDrawable shape(int color, int radius) {
