@@ -602,6 +602,9 @@ public class MainActivity extends Activity {
             names.addView(pkg);
             long rx = TrafficStats.getUidRxBytes(ai.uid), tx = TrafficStats.getUidTxBytes(ai.uid);
             if (rx >= 0 && tx >= 0) names.addView(label("Since boot  ↓ " + bytes(rx) + "  ↑ " + bytes(tx), 9, GREEN, false));
+            TextView end = pill("End BG", AMBER);
+            end.setOnClickListener(v -> requestBackgroundEnd(ai.packageName, name));
+            row.addView(end);
             TextView info = pill("Details", BLUE);
             info.setOnClickListener(v -> appDetails(ai, name));
             row.addView(info);
@@ -644,6 +647,21 @@ public class MainActivity extends Activity {
         catch (Exception e) { Toast.makeText(this, "App info unavailable.", Toast.LENGTH_SHORT).show(); }
     }
 
+    private void requestBackgroundEnd(String pkg, String name) {
+        new AlertDialog.Builder(this)
+                .setTitle("Request background end?")
+                .setMessage("Ask Android to terminate background processes belonging to " + name + "? Android may ignore this request for foreground, system or protected processes. This is not the privileged Force stop action.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("End background", (d, w) -> {
+                    try {
+                        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).killBackgroundProcesses(pkg);
+                        Toast.makeText(this, "Background termination request sent.", Toast.LENGTH_LONG).show();
+                    } catch (Exception e) {
+                        Toast.makeText(this, "Android denied the request. Use App Info for available controls.", Toast.LENGTH_LONG).show();
+                    }
+                }).show();
+    }
+
     private void showHistory() {
         page.removeAllViews();
         LinearLayout access = card();
@@ -655,7 +673,7 @@ public class MainActivity extends Activity {
         access.addView(grant, margins(-1, dp(42), 0, 9, 0, 0));
         page.addView(access, margins(-1, -2, 0, 0, 0, 10));
         if (!hasUsageAccess()) {
-            page.addView(empty("Usage Access is disabled.", "Enable Prime Task Manager in Usage Access settings, then return here."));
+            page.addView(emptyView("Usage Access is disabled.", "Enable Prime Task Manager in Usage Access settings, then return here."));
             return;
         }
         long now = System.currentTimeMillis(), start = now - 86400000L;
@@ -687,7 +705,7 @@ public class MainActivity extends Activity {
             page.addView(box, margins(-1, -2, 0, 0, 0, 6));
             if (++shown >= 40) break;
         }
-        if (shown == 0) page.addView(empty("No usage records returned.", "Use some apps and refresh this page."));
+        if (shown == 0) page.addView(emptyView("No usage records returned.", "Use some apps and refresh this page."));
     }
 
     private void showStorage() {
