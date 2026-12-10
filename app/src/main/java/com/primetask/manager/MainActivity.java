@@ -851,7 +851,7 @@ public class MainActivity extends Activity {
             int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
             int temp = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
             int volt = b.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1);
-            int current = b.getIntExtra(BatteryManager.EXTRA_CURRENT_NOW, 0);
+            int current = ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
             int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
             battery.addView(label("Level: " + (level >= 0 ? (level * 100 / Math.max(1, scale)) + "%" : "N/A") +
                     "\nTemperature: " + (temp >= 0 ? DF.format(temp / 10.0) + " °C" : "N/A") +
