@@ -1,3 +1,4 @@
+// Interactive Task Manager v5.0 — Android 11 standalone controls
 plugins {
     id "com.android.application"
 }
