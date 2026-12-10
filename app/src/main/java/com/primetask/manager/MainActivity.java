@@ -80,6 +80,9 @@ public class MainActivity extends Activity {
     private LinearLayout appListContainer;
     private int appFilter = 0; // all, user, system
     private boolean compactSidebar;
+    private LinearLayout processRows;
+    private TextView processCount;
+    private long lastProcessRender = 0;
 
     private final android.os.Handler handler = new android.os.Handler();
     private final List<Float> cpuHistory = new ArrayList<>();
@@ -121,6 +124,8 @@ public class MainActivity extends Activity {
             sampleSystem();
             if ("performance".equals(currentPage)) refreshPerformanceViews();
             else if ("network".equals(currentPage)) refreshNetworkPage();
+            else if ("processes".equals(currentPage) &&
+                    SystemClock.elapsedRealtime() - lastProcessRender >= 3000) renderProcessRows();
             handler.postDelayed(this, 1200);
         }
     };
@@ -477,46 +482,127 @@ public class MainActivity extends Activity {
     private void showProcesses() {
         page.removeAllViews();
         LinearLayout intro = card();
-        intro.addView(label("PROCESS TABLE", 13, TEXT, true));
-        intro.addView(label("PID, process state and PSS memory for processes visible to this app. Android 11 may hide protected or unrelated processes.", 10, MUTED, false),
+        intro.addView(label("PROCESS CONTROL", 13, TEXT, true));
+        intro.addView(label("Tap a process to inspect it and open the available Android controls. The list refreshes automatically. Android 11 limits which other apps a normal APK can see.", 10, MUTED, false),
                 margins(-1, -2, 0, 4, 0, 0));
-        page.addView(intro, margins(-1, -2, 0, 0, 0, 10));
+        processCount = label("Reading visible processes…", 10, CYAN, true);
+        intro.addView(processCount, margins(-1, -2, 0, 8, 0, 0));
+        page.addView(intro, margins(-1, -2, 0, 0, 0, 9));
 
-        ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
-        List<ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
-        if (list == null || list.isEmpty()) {
-            page.addView(emptyView("No other app processes were exposed by Android.", "The system may restrict third-party process visibility on this build."));
+        LinearLayout controls = new LinearLayout(this);
+        Button refresh = actionButton("Refresh");
+        refresh.setOnClickListener(v -> renderProcessRows());
+        controls.addView(refresh, new LinearLayout.LayoutParams(0, dp(42), 1));
+        Button appManager = actionButton("Android App Manager");
+        appManager.setOnClickListener(v -> openSettings(Settings.ACTION_APPLICATION_SETTINGS));
+        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, dp(42), 1);
+        mp.setMargins(dp(7), 0, 0, 0);
+        controls.addView(appManager, mp);
+        page.addView(controls, margins(-1, -2, 0, 0, 0, 9));
+
+        processRows = new LinearLayout(this);
+        processRows.setOrientation(LinearLayout.VERTICAL);
+        page.addView(processRows);
+        renderProcessRows();
+    }
+
+    private void renderProcessRows() {
+        if (processRows == null || !"processes".equals(currentPage)) return;
+        processRows.removeAllViews();
+        lastProcessRender = SystemClock.elapsedRealtime();
+        try {
+            ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
+            List<ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
+            if (list == null) list = new ArrayList<>();
+            Collections.sort(list, (a, b) -> Integer.compare(a.importance, b.importance));
+            processCount.setText(list.size() + " process record(s) visible to Task Manager");
+            if (list.isEmpty()) {
+                processRows.addView(emptyView("Android did not expose other process records.",
+                        "This is an Android permission/visibility limit, not proof that no other apps are running."));
+                return;
+            }
+            for (ActivityManager.RunningAppProcessInfo p : list) {
+                int pssKb = 0;
+                try {
+                    Debug.MemoryInfo[] mem = am.getProcessMemoryInfo(new int[]{p.pid});
+                    if (mem != null && mem.length > 0) pssKb = mem[0].getTotalPss();
+                } catch (Exception ignored) { }
+
+                LinearLayout row = new LinearLayout(this);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(11), dp(10), dp(11), dp(10));
+                row.setBackground(round(PANEL, 9));
+                pageRow(processRows, row, dp(66));
+
+                LinearLayout details = new LinearLayout(this);
+                details.setOrientation(LinearLayout.VERTICAL);
+                row.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+                TextView processName = label(p.processName == null ? "Unknown process" : p.processName, 11, TEXT, true);
+                processName.setMaxLines(1);
+                details.addView(processName);
+                details.addView(label("PID " + p.pid + "  •  PSS " +
+                        (pssKb > 0 ? DF.format(pssKb / 1024.0) + " MB" : "not exposed"), 9, MUTED, false));
+                TextView inspect = pill("Inspect  ›", BLUE);
+                row.addView(inspect);
+                String nameCopy = p.processName;
+                int pidCopy = p.pid;
+                int memoryCopy = pssKb;
+                row.setOnClickListener(v -> showProcessActions(nameCopy, pidCopy, memoryCopy));
+                inspect.setOnClickListener(v -> showProcessActions(nameCopy, pidCopy, memoryCopy));
+            }
+        } catch (Exception e) {
+            processCount.setText("Could not read process information");
+            processRows.addView(emptyView("Process list unavailable.", "Android denied access to the process list on this firmware."));
+        }
+    }
+
+    private void showProcessActions(String processName, int pid, int pssKb) {
+        String pkg = processName == null ? "" : processName;
+        int colon = pkg.indexOf(':');
+        if (colon > 0) pkg = pkg.substring(0, colon);
+
+        ApplicationInfo ai = null;
+        try { ai = getPackageManager().getApplicationInfo(pkg, 0); }
+        catch (Exception ignored) { }
+
+        String memory = pssKb > 0 ? DF.format(pssKb / 1024.0) + " MB" : "not exposed";
+        String details = "Process: " + processName + "\nPID: " + pid +
+                "\nPSS memory: " + memory + "\nPackage: " + (pkg.isEmpty() ? "unknown" : pkg);
+        if (ai == null) {
+            new AlertDialog.Builder(this).setTitle("Process information")
+                    .setMessage(details + "\n\nAndroid does not expose app-management controls for this process.")
+                    .setPositiveButton("Close", null).show();
             return;
         }
-        Collections.sort(list, (a, b) -> Integer.compare(a.importance, b.importance));
-        LinearLayout header = new LinearLayout(this);
-        header.setPadding(dp(10), dp(8), dp(10), dp(8));
-        header.setBackground(round(PANEL2, 7));
-        addWeightedText(header, "PROCESS", 3, MUTED);
-        addWeightedText(header, "PID", 1, MUTED);
-        addWeightedText(header, "MEMORY", 1, MUTED);
-        page.addView(header, margins(-1, -2, 0, 0, 0, 4));
-        int shown = 0;
-        for (ActivityManager.RunningAppProcessInfo p : list) {
-            if (shown++ >= 80) break;
-            Debug.MemoryInfo[] mem = null;
-            int pss = 0;
-            try {
-                mem = am.getProcessMemoryInfo(new int[]{p.pid});
-                if (mem != null && mem.length > 0) pss = mem[0].getTotalPss();
-            } catch (Exception ignored) { }
-            LinearLayout row = new LinearLayout(this);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(dp(10), dp(11), dp(10), dp(11));
-            row.setBackground(round(PANEL, 7));
-            LinearLayout.LayoutParams rp = margins(-1, -2, 0, 0, 0, 3);
-            page.addView(row, rp);
-            addWeightedText(row, p.processName == null ? "Unknown process" : p.processName, 3, TEXT);
-            addWeightedText(row, String.valueOf(p.pid), 1, MUTED);
-            addWeightedText(row, pss > 0 ? DF.format(pss / 1024.0) + " MB" : "—", 1, CYAN);
+
+        String appName = String.valueOf(getPackageManager().getApplicationLabel(ai));
+        List<String> choices = new ArrayList<>();
+        List<Integer> actions = new ArrayList<>();
+        if (getPackageManager().getLaunchIntentForPackage(pkg) != null) {
+            choices.add("Open app"); actions.add(0);
         }
-        page.addView(label(list.size() + " process record(s) visible to this app", 10, MUTED, false),
-                margins(-1, -2, 0, 7, 0, 0));
+        choices.add("Android App Info — Force stop, storage and permissions"); actions.add(1);
+        choices.add("Notification settings"); actions.add(2);
+        choices.add("Request end of background processes"); actions.add(3);
+        choices.add("View package details"); actions.add(4);
+        if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) == 0) {
+            choices.add("Uninstall app…"); actions.add(5);
+        }
+        ApplicationInfo selected = ai;
+        String selectedPkg = pkg;
+        new AlertDialog.Builder(this).setTitle(appName)
+                .setMessage(details)
+                .setItems(choices.toArray(new String[0]), (dialog, which) -> {
+                    int action = actions.get(which);
+                    if (action == 0) launchApp(selectedPkg);
+                    else if (action == 1) {
+                        openAppInfo(selectedPkg);
+                        Toast.makeText(this, "Use Android's Force stop button on the App Info screen.", Toast.LENGTH_LONG).show();
+                    } else if (action == 2) openNotificationSettings(selectedPkg);
+                    else if (action == 3) requestBackgroundEnd(selectedPkg, appName);
+                    else if (action == 4) appDetails(selected, appName);
+                    else if (action == 5) uninstallApp(selected);
+                }).show();
     }
 
     private void addWeightedText(LinearLayout row, String textValue, int weight, int color) {
@@ -527,6 +613,15 @@ public class MainActivity extends Activity {
 
     private void showApps() {
         page.removeAllViews();
+        LinearLayout systemManager = card();
+        systemManager.addView(label("APP MANAGEMENT", 12, TEXT, true));
+        systemManager.addView(label("Open Android's own app manager for the full Force stop, storage, permissions and uninstall controls.", 10, MUTED, false),
+                margins(-1, -2, 0, 5, 0, 0));
+        Button nativeManager = actionButton("Open Android App Manager");
+        nativeManager.setOnClickListener(v -> openSettings(Settings.ACTION_APPLICATION_SETTINGS));
+        systemManager.addView(nativeManager, margins(-1, dp(42), 0, 8, 0, 0));
+        page.addView(systemManager, margins(-1, -2, 0, 0, 0, 10));
+
         appSearch = new EditText(this);
         appSearch.setSingleLine(true);
         appSearch.setTextColor(TEXT);
@@ -601,12 +696,12 @@ public class MainActivity extends Activity {
             names.addView(pkg);
             long rx = TrafficStats.getUidRxBytes(ai.uid), tx = TrafficStats.getUidTxBytes(ai.uid);
             if (rx >= 0 && tx >= 0) names.addView(label("Since boot  ↓ " + bytes(rx) + "  ↑ " + bytes(tx), 9, GREEN, false));
-            TextView end = pill("End BG", AMBER);
-            end.setOnClickListener(v -> requestBackgroundEnd(ai.packageName, name));
-            row.addView(end);
-            TextView info = pill("Details", BLUE);
-            info.setOnClickListener(v -> appDetails(ai, name));
-            row.addView(info);
+            TextView open = pill("Open", GREEN);
+            open.setOnClickListener(v -> launchApp(ai.packageName));
+            row.addView(open);
+            TextView manage = pill("Manage", BLUE);
+            manage.setOnClickListener(v -> manageApp(ai, name));
+            row.addView(manage);
             shown++;
         }
         appListContainer.addView(label(shown + " apps displayed  •  " + apps.size() + " packages visible", 10, MUTED, false), 0);
@@ -614,6 +709,59 @@ public class MainActivity extends Activity {
 
     private void pageRow(LinearLayout parent, View child, int height) {
         parent.addView(child, margins(-1, height, 0, 0, 0, 4));
+    }
+
+    private void manageApp(ApplicationInfo ai, String name) {
+        String pkg = ai.packageName;
+        List<String> choices = new ArrayList<>();
+        List<Integer> actions = new ArrayList<>();
+        if (getPackageManager().getLaunchIntentForPackage(pkg) != null) {
+            choices.add("Open app"); actions.add(0);
+        }
+        choices.add("Android App Info — Force stop / storage / permissions"); actions.add(1);
+        choices.add("Notification settings"); actions.add(2);
+        choices.add("Request end of background processes"); actions.add(3);
+        choices.add("View package details"); actions.add(4);
+        if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) == 0) {
+            choices.add("Uninstall app…"); actions.add(5);
+        }
+        new AlertDialog.Builder(this).setTitle(name)
+                .setMessage(pkg + "\n\nAndroid protects important actions. Force stop, clear storage and permissions are completed in Android's own App Info screen.")
+                .setItems(choices.toArray(new String[0]), (dialog, which) -> {
+                    int action = actions.get(which);
+                    if (action == 0) launchApp(pkg);
+                    else if (action == 1) {
+                        openAppInfo(pkg);
+                        Toast.makeText(this, "Use Android's Force stop button on the App Info screen.", Toast.LENGTH_LONG).show();
+                    } else if (action == 2) openNotificationSettings(pkg);
+                    else if (action == 3) requestBackgroundEnd(pkg, name);
+                    else if (action == 4) appDetails(ai, name);
+                    else if (action == 5) uninstallApp(ai);
+                }).show();
+    }
+
+    private void openNotificationSettings(String pkg) {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+            startActivity(intent);
+        } catch (Exception e) {
+            openAppInfo(pkg);
+        }
+    }
+
+    private void uninstallApp(ApplicationInfo ai) {
+        if ((ai.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
+            Toast.makeText(this, "System apps are protected. Open App Info to see the controls Android provides.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_DELETE);
+            intent.setData(android.net.Uri.parse("package:" + ai.packageName));
+            startActivity(intent);
+        } catch (Exception e) {
+            Toast.makeText(this, "Android did not provide an uninstall screen for this app.", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void appDetails(ApplicationInfo ai, String name) {
