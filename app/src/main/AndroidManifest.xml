@@ -7,7 +7,8 @@
 
     <application
         android:allowBackup="false"
-        android:label="Prime Task Manager X"
+        android:icon="@drawable/ic_launcher"
+        android:label="Task Manager"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
 
