@@ -1,22 +1,30 @@
-# Prime Task Manager
+# Task Manager Desktop (Primebook WiFi Gen 1)
 
-Standalone PrimeOS-inspired task manager for Primebook WiFi Gen 1 / Android 11.
+Windows 11-inspired standalone Task Manager for Android 11.
 
-This is an independent app, not an official Primebook product and not a system-app replacement. It uses public Android APIs only.
+## Interface
+- Desktop-style left navigation rail and compact layout for narrower screens.
+- Performance page with live CPU and RAM history graphs, storage, battery, network throughput and thermal state.
+- Processes page showing process names, PIDs, importance where exposed and process PSS memory.
+- Applications page with installed-package inventory, system/user filters, app icons, per-UID network counters when available, launch and Android App Info actions.
+- App history using UsageStatsManager after Usage Access is enabled.
+- Storage page with device partition usage and per-app app/data/cache breakdown when Android returns it.
+- Network page with live device-wide receive/transmit throughput and byte counters.
+- Device info page with board, hardware string, ABI, CPU core count/frequency where exposed, Android build, kernel, screen and battery readings.
 
-## Features
-- Live RAM and storage overview.
-- Best-effort CPU usage estimate.
-- Battery level and uptime.
-- Searchable list of launcher apps with app icons.
-- Open apps and Android App Info screens.
-- Last-24-hour app usage history after the user enables Usage Access.
-- Requests termination of an app's background processes where Android permits it.
+## Android and device limits
+This is an ordinary sideloaded APK for Android 11, not a privileged PrimeOS system component. It uses public Android APIs and does not modify firmware, partitions, kernel settings, CPU governors, thermal limits or system security.
 
-## Android limitations
-A normal APK cannot replace PrimeOS's privileged Task Manager, force-stop other apps, inspect all private process memory, or control system processes. The app uses only public APIs and does not modify firmware, boot partitions, or system files.
+Android restricts third-party visibility of unrelated processes and process memory on newer versions. The Processes page shows only data the device exposes. The app can request termination of background processes through Android, but cannot perform privileged Force Stop, reliably terminate foreground/system apps, or guarantee that a task will end.
+
+CPU frequency files, thermal state, battery current and per-UID traffic counters may be hidden by the Primebook firmware; when unavailable, the app indicates that rather than inventing values. No CPU overclocking or thermal-protection bypass is attempted.
+
+## Permissions and setup
+- Usage Access: required for app history and per-app storage queries. Enable it in Android Settings → Special app access → Usage access → Task Manager.
+- Package visibility: the app requests visibility of installed packages so its application inventory can show them.
+- Background-process request: Android may limit or ignore it depending on process importance and device policy.
 
 ## Build
-The GitHub Actions workflow builds a debug APK. Open Actions → Build Prime Task Manager APK → Run workflow. Download the artifact named PrimeTaskManager-debug-apk from the completed run. It contains app-debug.apk.
+GitHub Actions builds a debug APK on each source push. The build artifact is named PrimeTaskManager-Windows11-v3-apk; the workflow also publishes a copy at distribution/PrimeTaskManager.apk.
 
-Target SDK: 30 (Android 11). Minimum SDK: 26 (Android 8.0). Use for personal testing; this is a debug-signed APK.
+Target SDK 30; minimum SDK 26. Built for personal sideloading and testing on Primebook WiFi Gen 1. Physical device validation is still required.
