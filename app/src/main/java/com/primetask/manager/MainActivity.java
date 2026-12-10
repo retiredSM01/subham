@@ -447,7 +447,7 @@ public class MainActivity extends Activity {
         int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
         int temp = b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, -1);
         int voltage = b.getIntExtra(BatteryManager.EXTRA_VOLTAGE, -1);
-        int current = b.getIntExtra(BatteryManager.EXTRA_CURRENT_NOW, 0);
+        int current = ((BatteryManager) getSystemService(BATTERY_SERVICE)).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
         int status = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
         perfBattery.setText(level >= 0 ? (level * 100 / Math.max(1, scale)) + "%" : "N/A");
         String state = status == BatteryManager.BATTERY_STATUS_CHARGING ? "Charging" :
@@ -885,20 +885,19 @@ public class MainActivity extends Activity {
         return "Not charging / unknown";
     }
 
+    private void openSettings(String action) {
+        try {
+            startActivity(new Intent(action));
+        } catch (Exception e) {
+            Toast.makeText(this, "This settings screen is unavailable on this firmware.", Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private boolean hasUsageAccess() {
         try {
             AppOpsManager ops = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
             return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName()) == AppOpsManager.MODE_ALLOWED;
         } catch (Exception e) { return false; }
-    }
-
-    private List<ApplicationInfo> installedApps() {
-        try {
-            List<ApplicationInfo> list = getPackageManager().getInstalledApplications(PackageManager.GET_META_DATA);
-            Collections.sort(list, (a, b) -> String.valueOf(getPackageManager().getApplicationLabel(a))
-                    .compareToIgnoreCase(String.valueOf(getPackageManager().getApplicationLabel(b))));
-            return list;
-        } catch (Exception e) { return new ArrayList<>(); }
     }
 
     private String appLabel(String pkg) {
