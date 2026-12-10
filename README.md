@@ -28,3 +28,14 @@ CPU frequency files, thermal state, battery current and per-UID traffic counters
 GitHub Actions builds a debug APK on each source push. The build artifact is named PrimeTaskManager-Windows11-v3-apk; the workflow also publishes a copy at distribution/PrimeTaskManager.apk.
 
 Target SDK 30; minimum SDK 26. Built for personal sideloading and testing on Primebook WiFi Gen 1. Physical device validation is still required.
+
+## Interactive controls (v5.0)
+
+- **Processes:** refreshes the visible process list; tap any row to inspect its PID and PSS memory and open available actions.
+- **Applications:** use **Open** to launch an app and **Manage** to reach its controls.
+- **Android App Info:** use Android's own screen for Force stop, storage, permissions and battery/background settings.
+- **Notifications:** opens Android's per-app notification settings.
+- **Uninstall:** offered for user-installed apps and completed through Android's confirmation screen.
+- **Background end request:** sends Android's limited `killBackgroundProcesses` request; it is not a privileged Force stop.
+
+Android 11 restricts third-party visibility and control of other apps. The app uses public APIs and does not claim to terminate protected/system processes or replace PrimeOS system services.
