@@ -486,7 +486,7 @@ public class MainActivity extends Activity {
         ActivityManager am = (ActivityManager) getSystemService(ACTIVITY_SERVICE);
         List<ActivityManager.RunningAppProcessInfo> list = am.getRunningAppProcesses();
         if (list == null || list.isEmpty()) {
-            page.addView(empty("No other app processes were exposed by Android.", "The system may restrict third-party process visibility on this build."));
+            page.addView(emptyView("No other app processes were exposed by Android.", "The system may restrict third-party process visibility on this build."));
             return;
         }
         Collections.sort(list, (a, b) -> Integer.compare(a.importance, b.importance));
@@ -927,13 +927,6 @@ public class MainActivity extends Activity {
     private void sectionTitle(LinearLayout box, String title, String subtitle, int color) {
         box.addView(label(title, 10, color, true));
         box.addView(label(subtitle, 11, MUTED, false), margins(-1, -2, 0, 2, 0, 7));
-    }
-
-    private TextView empty(String title, String detail) {
-        LinearLayout l = card();
-        l.addView(label(title, 13, TEXT, true));
-        l.addView(label(detail, 10, MUTED, false), margins(-1, -2, 0, 4, 0, 0));
-        return label(" ", 1, MUTED, false);
     }
 
     private View emptyView(String title, String detail) {
